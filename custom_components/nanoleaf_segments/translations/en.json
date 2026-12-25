@@ -44,17 +44,87 @@
   },
   "options": {
     "step": {
-      "groups": {
-        "title": "Configure Manual Groups",
-        "description": "{num_segments} segments available.\n\nFormat: Groups separated by semicolon, segment indices within a group separated by comma (0-based, first segment = 0).\n\nExample for 3 groups with 3 segments each:\n{example}\n\nLeave empty for automatic grouping.",
+      "init": {
+        "title": "Nanoleaf Segments & Groups",
+        "description": "{summary}",
+        "menu_options": {
+          "save": "✅ Save changes & reload integration",
+          "identify": "💡 Test & identify segments",
+          "add_group": "➕ Create new group",
+          "select_group": "✏️ Edit / test / delete groups",
+          "preview_groups": "🌈 Preview all groups in colors",
+          "auto_group": "🪄 Auto-group segments",
+          "settings": "⚙️ General group settings",
+          "reload_segments": "🔄 Retry connection"
+        }
+      },
+      "identify": {
+        "title": "Test & Identify Segments",
+        "description": "Currently active on device: **{active_segments}**\n\nSelect specific segments or step through one by one using Next / Previous to identify physical segments.",
         "data": {
-          "group_config": "Group Configuration"
+          "action": "Action",
+          "segments": "Segments",
+          "color": "Test color"
+        }
+      },
+      "add_group": {
+        "title": "Create Group {group_number}",
+        "description": "Select segments for the new group. You can optionally enter a custom group name or test the selection directly on the Nanoleaf before saving.",
+        "data": {
+          "group_name": "Group name (optional)",
+          "segments": "Select segments",
+          "action": "Action"
+        },
+        "data_description": {
+          "group_name": "Leave empty to use the default name (e.g. 'Group 1')"
+        }
+      },
+      "select_group": {
+        "title": "Select Existing Group",
+        "description": "Choose a group to edit, highlight on the Nanoleaf, or delete.",
+        "data": {
+          "group_index": "Group",
+          "action": "Action"
+        }
+      },
+      "edit_group": {
+        "title": "Edit {group_label}",
+        "description": "Adjust the name or segments of this group and optionally test them directly on the device.",
+        "data": {
+          "group_name": "Group name (optional)",
+          "segments": "Select segments",
+          "action": "Action"
+        },
+        "data_description": {
+          "group_name": "Leave empty to use the default name"
+        }
+      },
+      "preview_groups": {
+        "title": "Group Preview on Device",
+        "description": "All groups are now illuminated in distinct colors on your Nanoleaf Lines:\n\n{legend}",
+        "data": {
+          "action": "Action"
+        }
+      },
+      "auto_group": {
+        "title": "Automatic Grouping",
+        "description": "Generate groups automatically by segment position as an editable template or reset to default automatic grouping.",
+        "data": {
+          "group_size": "Segments per group",
+          "mode": "Action"
+        }
+      },
+      "settings": {
+        "title": "General Settings",
+        "description": "Control whether group entities should be created alongside individual segment entities.",
+        "data": {
+          "create_groups": "Create group entities in Home Assistant"
         }
       }
     },
     "error": {
-      "invalid_group_config": "Invalid group configuration. Please check the format (e.g. '0,1,2; 3,4,5')."
+      "cannot_connect": "Failed to connect to the Nanoleaf device. Please check network reachability.",
+      "no_segments_selected": "Please select at least one segment."
     }
   }
 }
-

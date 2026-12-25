@@ -2,50 +2,129 @@
   "config": {
     "step": {
       "user": {
-        "title": "Nanoleaf Setup",
-        "description": "Geben Sie die IP-Adresse ein und wählen Sie die Einrichtungsmethode.",
+        "title": "Nanoleaf Lines Setup",
+        "description": "Enter the IP address of your Nanoleaf controller and choose the setup method.",
         "data": {
-          "host": "IP-Adresse",
-          "name": "Gerätename",
-          "pairing_mode": "Neues Gerät koppeln (Button drücken erforderlich)",
-          "create_groups": "Gruppen-Entities erstellen (empfohlen für Ambilight)"
+          "host": "IP Address",
+          "name": "Device Name",
+          "pairing_mode": "Pair new device (button press required)",
+          "create_groups": "Create group entities"
+        },
+        "data_description": {
+          "host": "The IP address of your Nanoleaf controller on the local network",
+          "name": "Name for the device (used in entity IDs)",
+          "pairing_mode": "Enable this option to automatically pair a new device. Disable if you already have a token.",
+          "create_groups": "Creates groups of segments for faster updates (recommended for Ambilight/Screen Mirroring)"
         }
       },
       "pair": {
-        "title": "Gerät koppeln",
-        "description": "Halten Sie jetzt die Power-Taste am Nanoleaf Controller für 5-7 Sekunden gedrückt, bis die LED blinkt. Klicken Sie dann auf Absenden."
+        "title": "Pair Nanoleaf Device",
+        "description": "Now hold the power button on your Nanoleaf controller for 5-7 seconds until the LED starts blinking. Then click 'Submit'."
       },
       "token": {
-        "title": "Token eingeben",
-        "description": "Geben Sie Ihr vorhandenes Auth-Token ein.",
+        "title": "Enter Auth Token",
+        "description": "Enter your existing authentication token.",
         "data": {
           "token": "Auth Token"
+        },
+        "data_description": {
+          "token": "The authentication token for API access"
         }
       }
     },
     "error": {
-      "cannot_connect": "Verbindung fehlgeschlagen. Bitte überprüfen Sie die IP-Adresse.",
-      "invalid_auth": "Ungültiges Token. Bitte überprüfen Sie Ihr Auth-Token.",
-      "pairing_timeout": "Pairing-Timeout. Bitte stellen Sie sicher, dass Sie die Power-Taste gedrückt haben.",
-      "unknown": "Unerwarteter Fehler aufgetreten."
+      "cannot_connect": "Failed to connect to the Nanoleaf device. Please check the IP address and ensure the device is reachable on the network.",
+      "invalid_auth": "The provided token is invalid. Please create a new token or use the pairing option.",
+      "pairing_timeout": "Pairing timeout. Please make sure you pressed the power button on the Nanoleaf controller and try again.",
+      "unknown": "An unexpected error occurred. Please check the logs."
     },
     "abort": {
-      "already_configured": "Dieses Nanoleaf-Gerät ist bereits konfiguriert."
+      "already_configured": "This Nanoleaf device is already configured in Home Assistant."
     }
   },
   "options": {
     "step": {
-      "groups": {
-        "title": "Manuelle Gruppen konfigurieren",
-        "description": "Definieren Sie Gruppen von Segmenten. {num_segments} Segmente verfügbar.\n\nFormat: Gruppen durch Semikolon getrennt, Indizes innerhalb einer Gruppe durch Komma (0-basiert).\n\nBeispiel:\n{example}",
+      "init": {
+        "title": "Nanoleaf Segments & Groups",
+        "description": "{summary}",
+        "menu_options": {
+          "save": "✅ Save changes & reload integration",
+          "identify": "💡 Test & identify segments",
+          "add_group": "➕ Create new group",
+          "select_group": "✏️ Edit / test / delete groups",
+          "preview_groups": "🌈 Preview all groups in colors",
+          "auto_group": "🪄 Auto-group segments",
+          "settings": "⚙️ General group settings",
+          "reload_segments": "🔄 Retry connection"
+        }
+      },
+      "identify": {
+        "title": "Test & Identify Segments",
+        "description": "Currently active on device: **{active_segments}**\n\nSelect specific segments or step through one by one using Next / Previous to identify physical segments.",
         "data": {
-          "group_config": "Gruppen-Konfiguration"
+          "action": "Action",
+          "segments": "Segments",
+          "color": "Test color"
+        }
+      },
+      "add_group": {
+        "title": "Create Group {group_number}",
+        "description": "Select segments for the new group. You can optionally enter a custom group name or test the selection directly on the Nanoleaf before saving.",
+        "data": {
+          "group_name": "Group name (optional)",
+          "segments": "Select segments",
+          "action": "Action"
+        },
+        "data_description": {
+          "group_name": "Leave empty to use the default name (e.g. 'Group 1')"
+        }
+      },
+      "select_group": {
+        "title": "Select Existing Group",
+        "description": "Choose a group to edit, highlight on the Nanoleaf, or delete.",
+        "data": {
+          "group_index": "Group",
+          "action": "Action"
+        }
+      },
+      "edit_group": {
+        "title": "Edit {group_label}",
+        "description": "Adjust the name or segments of this group and optionally test them directly on the device.",
+        "data": {
+          "group_name": "Group name (optional)",
+          "segments": "Select segments",
+          "action": "Action"
+        },
+        "data_description": {
+          "group_name": "Leave empty to use the default name"
+        }
+      },
+      "preview_groups": {
+        "title": "Group Preview on Device",
+        "description": "All groups are now illuminated in distinct colors on your Nanoleaf Lines:\n\n{legend}",
+        "data": {
+          "action": "Action"
+        }
+      },
+      "auto_group": {
+        "title": "Automatic Grouping",
+        "description": "Generate groups automatically by segment position as an editable template or reset to default automatic grouping.",
+        "data": {
+          "group_size": "Segments per group",
+          "mode": "Action"
+        }
+      },
+      "settings": {
+        "title": "General Settings",
+        "description": "Control whether group entities should be created alongside individual segment entities.",
+        "data": {
+          "create_groups": "Create group entities in Home Assistant"
         }
       }
     },
     "error": {
-      "invalid_group_config": "Ungültige Gruppen-Konfiguration. Bitte überprüfen Sie das Format."
+      "cannot_connect": "Failed to connect to the Nanoleaf device. Please check network reachability.",
+      "no_segments_selected": "Please select at least one segment."
     }
   }
 }
-

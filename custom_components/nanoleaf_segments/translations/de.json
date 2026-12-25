@@ -44,17 +44,87 @@
   },
   "options": {
     "step": {
-      "groups": {
-        "title": "Manuelle Gruppen konfigurieren",
-        "description": "Definieren Sie Gruppen von Segmenten. {num_segments} Segmente verfügbar.\n\nFormat: Gruppen durch Semikolon getrennt, Segment-Indizes innerhalb durch Komma (0-basiert, erstes Segment = 0).\n\nBeispiel für 3 Gruppen à 3 Segmente:\n{example}\n\nLeer lassen für automatische Gruppierung.",
+      "init": {
+        "title": "Nanoleaf Segmente & Gruppen",
+        "description": "{summary}",
+        "menu_options": {
+          "save": "✅ Änderungen speichern & Integration neu laden",
+          "identify": "💡 Segmente testen & identifizieren",
+          "add_group": "➕ Neue Gruppe erstellen",
+          "select_group": "✏️ Gruppen bearbeiten / testen / löschen",
+          "preview_groups": "🌈 Alle Gruppen farbig anzeigen (Vorschau)",
+          "auto_group": "🪄 Automatisch gruppieren",
+          "settings": "⚙️ Allgemeine Gruppen-Einstellungen",
+          "reload_segments": "🔄 Verbindung erneut versuchen"
+        }
+      },
+      "identify": {
+        "title": "Segmente testen & identifizieren",
+        "description": "Aktuell aktiv auf dem Gerät: **{active_segments}**\n\nWähle einzelne Segmente aus oder schalte mit „Nächstes / Vorheriges Segment“ durch, um die physischen Segmente zu erkennen.",
         "data": {
-          "group_config": "Gruppen-Konfiguration"
+          "action": "Aktion",
+          "segments": "Segmente",
+          "color": "Testfarbe"
+        }
+      },
+      "add_group": {
+        "title": "Gruppe {group_number} erstellen",
+        "description": "Wähle die Segmente für die neue Gruppe aus. Optional kannst du einen eigenen Gruppennamen vergeben oder die Auswahl vor dem Speichern direkt auf dem Nanoleaf testen.",
+        "data": {
+          "group_name": "Gruppenname (optional)",
+          "segments": "Segmente auswählen",
+          "action": "Aktion"
+        },
+        "data_description": {
+          "group_name": "Leer lassen für den Standardnamen (z. B. 'Group 1')"
+        }
+      },
+      "select_group": {
+        "title": "Bestehende Gruppe wählen",
+        "description": "Wähle eine Gruppe aus, um sie zu bearbeiten, auf dem Nanoleaf aufleuchten zu lassen oder zu löschen.",
+        "data": {
+          "group_index": "Gruppe",
+          "action": "Aktion"
+        }
+      },
+      "edit_group": {
+        "title": "{group_label} bearbeiten",
+        "description": "Passe Namen oder Segmente dieser Gruppe an und teste sie bei Bedarf direkt auf dem Gerät.",
+        "data": {
+          "group_name": "Gruppenname (optional)",
+          "segments": "Segmente auswählen",
+          "action": "Aktion"
+        },
+        "data_description": {
+          "group_name": "Leer lassen für den Standardnamen"
+        }
+      },
+      "preview_groups": {
+        "title": "Gruppen-Vorschau auf dem Gerät",
+        "description": "Alle Gruppen leuchten jetzt gleichzeitig in unterschiedlichen Farben auf deinen Nanoleaf Lines:\n\n{legend}",
+        "data": {
+          "action": "Aktion"
+        }
+      },
+      "auto_group": {
+        "title": "Automatische Gruppierung",
+        "description": "Erzeuge Gruppen automatisch anhand der Segment-Positionen als bearbeitbare Vorlage oder setze auf die Standard-Automatik zurück.",
+        "data": {
+          "group_size": "Segmente pro Gruppe",
+          "mode": "Aktion"
+        }
+      },
+      "settings": {
+        "title": "Allgemeine Einstellungen",
+        "description": "Steuere, ob Gruppen-Entities zusätzlich zu den einzelnen Segmenten erstellt werden sollen.",
+        "data": {
+          "create_groups": "Gruppen-Entities in Home Assistant erstellen"
         }
       }
     },
     "error": {
-      "invalid_group_config": "Ungültige Gruppen-Konfiguration. Bitte überprüfen Sie das Format (z.B. '0,1,2; 3,4,5')."
+      "cannot_connect": "Verbindung zum Nanoleaf-Gerät fehlgeschlagen. Bitte prüfe die Erreichbarkeit.",
+      "no_segments_selected": "Bitte wähle mindestens ein Segment aus."
     }
   }
 }
-

@@ -88,6 +88,7 @@ class NanoleafSegmentGroup(CoordinatorEntity, LightEntity):
         segments: list[dict],
         index: int,
         device_name: str,
+        group_name: str | None = None,
     ) -> None:
         """Initialize the segment group."""
         super().__init__(coordinator)
@@ -99,8 +100,10 @@ class NanoleafSegmentGroup(CoordinatorEntity, LightEntity):
         self._device_name = device_name
         
         # Entity attributes
+        cleaned_name = group_name.strip() if group_name else ""
+        self._group_name = cleaned_name or f"Group {index + 1}"
         self._attr_unique_id = f"{entry.entry_id}_group_{index}"
-        self._attr_name = f"Group {index + 1}"
+        self._attr_name = self._group_name
         
         # Safe name for entity_id
         safe_name = device_name.lower().replace(" ", "_")
@@ -152,6 +155,7 @@ class NanoleafSegmentGroup(CoordinatorEntity, LightEntity):
         return {
             "panel_ids": self._panel_ids,
             "group_id": self._index,
+            "group_name": self._group_name,
             "segment_count": len(self._segments),
         }
 
