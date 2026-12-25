@@ -62,8 +62,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data.setdefault(DOMAIN, {})
     hass.data[DOMAIN][entry.entry_id] = {
         "coordinator": coordinator,
-        "create_groups": entry.data.get(CONF_CREATE_GROUPS, True),
+        "create_groups": entry.options.get(
+            CONF_CREATE_GROUPS, entry.data.get(CONF_CREATE_GROUPS, True)
+        ),
     }
+
+    if hasattr(entry, "async_on_unload") and hasattr(entry, "add_update_listener"):
+        entry.async_on_unload(entry.add_update_listener(async_reload_entry))
 
     # Register services
     async def handle_set_multiple_segments(call):
@@ -110,8 +115,15 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         coordinator = entry_data.get("coordinator")
         if coordinator is not None:
             coordinator.api.close()
+        if not hass.data[DOMAIN]:
+            hass.services.async_remove(DOMAIN, "set_multiple_segments")
 
     return unload_ok
+
+
+async def async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Reload config entry when options are updated."""
+    await hass.config_entries.async_reload(entry.entry_id)
 
 
 def scale_state_rgb(state: dict[str, Any]) -> tuple[int, int, int]:

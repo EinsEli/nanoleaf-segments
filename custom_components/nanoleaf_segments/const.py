@@ -10,6 +10,7 @@ CONF_NAME: Final = "name"
 CONF_CREATE_GROUPS: Final = "create_groups"
 CONF_GROUP_SIZE: Final = "group_size"
 CONF_MANUAL_GROUPS: Final = "manual_groups"
+CONF_GROUP_NAMES: Final = "group_names"
 
 # Defaults
 DEFAULT_NAME: Final = "Nanoleaf Segments"

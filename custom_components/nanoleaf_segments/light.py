@@ -18,9 +18,43 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import scale_state_rgb
-from .const import DOMAIN
+from .const import (
+    CONF_CREATE_GROUPS,
+    CONF_GROUP_NAMES,
+    CONF_MANUAL_GROUPS,
+    DEFAULT_GROUP_SIZE,
+    DOMAIN,
+)
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def _cleanup_stale_group_entities(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    group_entities: list[Any],
+) -> None:
+    """Remove obsolete group entities from the entity registry after reconfiguration."""
+    try:
+        from homeassistant.helpers import entity_registry as er
+    except ImportError:
+        return
+
+    ent_reg = er.async_get(hass)
+    current_unique_ids = {
+        getattr(entity, "unique_id", None) or getattr(entity, "_attr_unique_id", None)
+        for entity in group_entities
+    }
+    current_unique_ids.discard(None)
+    group_prefix = f"{entry.entry_id}_group_"
+
+    for reg_entry in er.async_entries_for_config_entry(ent_reg, entry.entry_id):
+        if (
+            reg_entry.unique_id
+            and reg_entry.unique_id.startswith(group_prefix)
+            and reg_entry.unique_id not in current_unique_ids
+        ):
+            ent_reg.async_remove(reg_entry.entity_id)
 
 
 async def async_setup_entry(
@@ -31,7 +65,10 @@ async def async_setup_entry(
     """Set up Nanoleaf Lines segments from a config entry."""
     domain_data = hass.data[DOMAIN][entry.entry_id]
     coordinator = domain_data["coordinator"]
-    create_groups = domain_data.get("create_groups", True)
+    create_groups = entry.options.get(
+        CONF_CREATE_GROUPS,
+        domain_data.get("create_groups", True),
+    )
     device_name = entry.data.get("name", "Nanoleaf Lines")
     
     # Get all segments from coordinator data
@@ -46,33 +83,46 @@ async def async_setup_entry(
     _LOGGER.info("Setting up %d Nanoleaf Lines segment lights", len(entities))
     
     # Create group entities if enabled
+    group_entities = []
     if create_groups:
-        from .group import NanoleafSegmentGroup
-        from .const import CONF_MANUAL_GROUPS, DEFAULT_GROUP_SIZE
-        
+        from .group import NanoleafSegmentGroup, create_groups_by_position
+
         # Check for manual groups in options
         manual_groups = entry.options.get(CONF_MANUAL_GROUPS)
-        
+        group_names = entry.options.get(CONF_GROUP_NAMES, [])
+
         if manual_groups:
-            # Use manual groups (indices)
             groups = []
-            for group_indices in manual_groups:
-                group_segments = [segments[i] for i in group_indices if i < len(segments)]
+            resolved_names = []
+            for idx, group_indices in enumerate(manual_groups):
+                group_segments = [
+                    segments[i] for i in group_indices if 0 <= i < len(segments)
+                ]
                 if group_segments:
                     groups.append(group_segments)
+                    resolved_names.append(
+                        group_names[idx] if idx < len(group_names) else None
+                    )
         else:
-            # Use automatic grouping
-            from .group import create_groups_by_position
             groups = create_groups_by_position(segments, DEFAULT_GROUP_SIZE)
-        
+            resolved_names = [None] * len(groups)
+
         group_entities = [
-            NanoleafSegmentGroup(coordinator, entry, group_segments, idx, device_name)
+            NanoleafSegmentGroup(
+                coordinator,
+                entry,
+                group_segments,
+                idx,
+                device_name,
+                group_name=resolved_names[idx],
+            )
             for idx, group_segments in enumerate(groups)
         ]
-        
+
         _LOGGER.info("Setting up %d Nanoleaf Lines segment groups", len(group_entities))
         entities.extend(group_entities)
-    
+
+    _cleanup_stale_group_entities(hass, entry, group_entities)
     async_add_entities(entities)
 
 
