@@ -4,8 +4,6 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-import requests
-
 from homeassistant.components.light import (
     ATTR_BRIGHTNESS,
     ATTR_RGB_COLOR,
@@ -21,6 +19,7 @@ from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+from . import scale_state_rgb
 from .const import DOMAIN, DEFAULT_GROUP_SIZE
 
 _LOGGER = logging.getLogger(__name__)
@@ -34,17 +33,14 @@ def async_describe_on_off_states(
     registry.on_off_states(LIGHT_DOMAIN, {STATE_ON}, STATE_ON, STATE_OFF)
 
 
-# Store for tracking group states
-GROUP_STATES = {}
-
-
+# Store for tracking group states (kept empty; state lives on coordinator)
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up Nanoleaf Lines segment groups from a config entry."""
-    coordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = hass.data[DOMAIN][entry.entry_id]["coordinator"]
     device_name = entry.data.get("name", "Nanoleaf Lines")
     
     # Get all segments from coordinator data
@@ -110,28 +106,15 @@ class NanoleafSegmentGroup(CoordinatorEntity, LightEntity):
         safe_name = device_name.lower().replace(" ", "_")
         self._attr_entity_id = f"light.{safe_name}_group_{index + 1}"
         
-        # Initialize state in global store
-        state_key = f"{entry.entry_id}_group_{index}"
-        if state_key not in GROUP_STATES:
-            GROUP_STATES[state_key] = {
-                "is_on": True,
-                "brightness": 255,
-                "rgb_color": (255, 255, 255),
-            }
-    
-    @property
-    def _state_key(self) -> str:
-        """Get the state key for this group."""
-        return f"{self._entry.entry_id}_group_{self._index}"
-    
+        # Initialize state in coordinator store
+        coordinator.get_or_init_entity_state(coordinator.group_states, self._index)
+
     @property
     def _group_state(self) -> dict:
         """Get the state for this group."""
-        return GROUP_STATES.get(self._state_key, {
-            "is_on": True,
-            "brightness": 255,
-            "rgb_color": (255, 255, 255),
-        })
+        return self.coordinator.get_or_init_entity_state(
+            self.coordinator.group_states, self._index
+        )
 
     @property
     def device_info(self) -> DeviceInfo:
@@ -151,12 +134,7 @@ class NanoleafSegmentGroup(CoordinatorEntity, LightEntity):
     @property
     def is_on(self) -> bool:
         """Return true if light is on."""
-        state = self._group_state
-        if self.coordinator.data:
-            state_data = self.coordinator.data.get("state", {})
-            global_on = state_data.get("on", {}).get("value", True)
-            return state.get("is_on", True) and global_on
-        return state.get("is_on", True)
+        return self._group_state.get("is_on", True) and self.coordinator.is_global_on()
 
     @property
     def brightness(self) -> int:
@@ -179,17 +157,15 @@ class NanoleafSegmentGroup(CoordinatorEntity, LightEntity):
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Turn on the light group."""
-        state = self._group_state
-        state["is_on"] = True
-        
-        if ATTR_BRIGHTNESS in kwargs:
-            state["brightness"] = kwargs[ATTR_BRIGHTNESS]
-        
-        if ATTR_RGB_COLOR in kwargs:
-            state["rgb_color"] = tuple(kwargs[ATTR_RGB_COLOR])
-        
+        self.coordinator.prepare_turn_on(
+            self.coordinator.group_states,
+            self._index,
+            brightness=kwargs.get(ATTR_BRIGHTNESS),
+            rgb_color=kwargs.get(ATTR_RGB_COLOR),
+        )
+
         transition = kwargs.get(ATTR_TRANSITION, 0)
-        
+
         # Apply the color change to all segments in group
         await self._async_set_group_color(transition)
         self.async_write_ha_state()
@@ -198,54 +174,41 @@ class NanoleafSegmentGroup(CoordinatorEntity, LightEntity):
         """Turn off the light group."""
         state = self._group_state
         state["is_on"] = False
-        
+
+        if not self.coordinator.is_global_on():
+            self.async_write_ha_state()
+            return
+
         transition = kwargs.get(ATTR_TRANSITION, 0)
-        
-        # Set group panels to black (off)
-        await self._async_set_group_color(transition)
+
+        if self.coordinator.all_off(self.coordinator.group_states):
+            await self.coordinator.async_turn_off_device()
+        elif self.coordinator.api.external_control_enabled:
+            await self._async_set_group_color(transition)
         self.async_write_ha_state()
 
     async def _async_set_group_color(self, transition: float = 0) -> None:
         """Set the color of panels in this group only (Ambilight optimized with UDP)."""
         try:
-            state = self._group_state
-            
-            # Determine color based on on/off state
-            if state.get("is_on", False):
-                r, g, b = state.get("rgb_color", (255, 255, 255))
-                brightness = state.get("brightness", 255)
-                # Apply brightness to RGB
-                factor = brightness / 255
-                r = int(r * factor)
-                g = int(g * factor)
-                b = int(b * factor)
-            else:
-                r, g, b = 0, 0, 0
-            
+            r, g, b = scale_state_rgb(self._group_state)
+
             # Build panel_colors dict ONLY for this group's panels
-            panel_colors = {}
-            for panel_id in self._panel_ids:
-                panel_colors[panel_id] = (r, g, b)
-            
-            # Use UDP streaming with smooth interpolation
-            # The Nanoleafs will internally fade between colors!
-            def _send_batch():
-                return self.coordinator.api.set_multiple_panels_udp(panel_colors, smooth=True)
-            
-            # Direct call without waiting - maximum speed!
-            try:
+            panel_colors = {panel_id: (r, g, b) for panel_id in self._panel_ids}
+
+            # Ensure UDP External Control is enabled lazily on demand
+            ext_ok = await self.coordinator.api.async_ensure_external_control(self.hass)
+            if ext_ok:
                 self.coordinator.api.set_multiple_panels_udp(panel_colors, smooth=True)
-            except Exception:
-                # Fallback to async if direct fails
-                self.hass.loop.call_soon_threadsafe(
-                    lambda: self.hass.async_add_executor_job(_send_batch)
+            else:
+                await self.hass.async_add_executor_job(
+                    self.coordinator.api.set_multiple_panels, panel_colors, 0
                 )
-            
+
             _LOGGER.debug(
                 "Sent group %d (%d panels) to RGB(%d, %d, %d)",
                 self._index, len(self._panel_ids), r, g, b
             )
-            
+
         except Exception as err:
             _LOGGER.error("Failed to set group %d color: %s", self._index, err)
 
