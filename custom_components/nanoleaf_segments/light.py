@@ -4,8 +4,6 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-import requests
-
 from homeassistant.components.light import (
     ATTR_BRIGHTNESS,
     ATTR_RGB_COLOR,
@@ -19,12 +17,10 @@ from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+from . import scale_state_rgb
 from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
-
-# Store for tracking individual segment states
-SEGMENT_STATES = {}
 
 
 async def async_setup_entry(
@@ -113,28 +109,15 @@ class NanoleafSegmentLight(CoordinatorEntity, LightEntity):
         safe_name = device_name.lower().replace(" ", "_")
         self._attr_entity_id = f"light.{safe_name}_segment_{index + 1}"
         
-        # Initialize state in global store if not exists
-        state_key = f"{entry.entry_id}_{self._panel_id}"
-        if state_key not in SEGMENT_STATES:
-            SEGMENT_STATES[state_key] = {
-                "is_on": True,
-                "brightness": 255,
-                "rgb_color": (255, 255, 255),
-            }
-    
-    @property
-    def _state_key(self) -> str:
-        """Get the state key for this segment."""
-        return f"{self._entry.entry_id}_{self._panel_id}"
-    
+        # Initialize state in coordinator store
+        coordinator.get_or_init_entity_state(coordinator.segment_states, self._panel_id)
+
     @property
     def _segment_state(self) -> dict:
         """Get the state for this segment."""
-        return SEGMENT_STATES.get(self._state_key, {
-            "is_on": True,
-            "brightness": 255,
-            "rgb_color": (255, 255, 255),
-        })
+        return self.coordinator.get_or_init_entity_state(
+            self.coordinator.segment_states, self._panel_id
+        )
 
     @property
     def device_info(self) -> DeviceInfo:
@@ -154,13 +137,7 @@ class NanoleafSegmentLight(CoordinatorEntity, LightEntity):
     @property
     def is_on(self) -> bool:
         """Return true if light is on."""
-        state = self._segment_state
-        # Check both segment and global state
-        if self.coordinator.data:
-            state_data = self.coordinator.data.get("state", {})
-            global_on = state_data.get("on", {}).get("value", True)
-            return state.get("is_on", True) and global_on
-        return state.get("is_on", True)
+        return self._segment_state.get("is_on", True) and self.coordinator.is_global_on()
 
     @property
     def brightness(self) -> int:
@@ -186,17 +163,15 @@ class NanoleafSegmentLight(CoordinatorEntity, LightEntity):
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Turn on the light segment."""
-        state = self._segment_state
-        state["is_on"] = True
-        
-        if ATTR_BRIGHTNESS in kwargs:
-            state["brightness"] = kwargs[ATTR_BRIGHTNESS]
-        
-        if ATTR_RGB_COLOR in kwargs:
-            state["rgb_color"] = tuple(kwargs[ATTR_RGB_COLOR])
-        
+        self.coordinator.prepare_turn_on(
+            self.coordinator.segment_states,
+            self._panel_id,
+            brightness=kwargs.get(ATTR_BRIGHTNESS),
+            rgb_color=kwargs.get(ATTR_RGB_COLOR),
+        )
+
         transition = kwargs.get(ATTR_TRANSITION, 0)
-        
+
         # Apply the color change
         await self._async_set_panel_color(transition)
         self.async_write_ha_state()
@@ -205,90 +180,47 @@ class NanoleafSegmentLight(CoordinatorEntity, LightEntity):
         """Turn off the light segment."""
         state = self._segment_state
         state["is_on"] = False
-        
+
+        if not self.coordinator.is_global_on():
+            self.async_write_ha_state()
+            return
+
         transition = kwargs.get(ATTR_TRANSITION, 0)
-        
-        # Set panel to black (off)
-        await self._async_set_panel_color(transition)
+
+        if self.coordinator.all_off(self.coordinator.segment_states):
+            await self.coordinator.async_turn_off_device()
+        else:
+            await self._async_set_panel_color(transition)
         self.async_write_ha_state()
 
     async def _async_set_panel_color(self, transition: float = 0) -> None:
         """Set the color of this specific panel using custom effect."""
         try:
-            state = self._segment_state
-            
-            # Determine color based on on/off state
-            if state.get("is_on", False):
-                r, g, b = state.get("rgb_color", (255, 255, 255))
-                brightness = state.get("brightness", 255)
-                # Apply brightness to RGB
-                factor = brightness / 255
-                r = int(r * factor)
-                g = int(g * factor)
-                b = int(b * factor)
-            else:
-                r, g, b = 0, 0, 0
-            
-            # Convert transition time to tenths of a second
             transition_time = int(transition * 10)
-            
-            # Build animData for ALL segments to preserve their states
-            # Format: numPanels panelId1 frames R G B W time ...
             all_segments = self.coordinator.data.get("segments", [])
-            anim_parts = []
-            
+            panel_colors: dict[int, tuple[int, int, int]] = {}
+
             for seg in all_segments:
                 seg_panel_id = seg["panelId"]
-                seg_state_key = f"{self._entry.entry_id}_{seg_panel_id}"
-                
-                if seg_panel_id == self._panel_id:
-                    # This is the panel we're updating
-                    anim_parts.append(f"{seg_panel_id} 1 {r} {g} {b} 0 {transition_time}")
-                else:
-                    # Preserve other panels' states
-                    seg_state = SEGMENT_STATES.get(seg_state_key, {
-                        "is_on": True,
-                        "brightness": 255,
-                        "rgb_color": (255, 255, 255)
-                    })
-                    
-                    if seg_state.get("is_on", True):
-                        seg_r, seg_g, seg_b = seg_state.get("rgb_color", (255, 255, 255))
-                        seg_brightness = seg_state.get("brightness", 255)
-                        seg_factor = seg_brightness / 255
-                        seg_r = int(seg_r * seg_factor)
-                        seg_g = int(seg_g * seg_factor)
-                        seg_b = int(seg_b * seg_factor)
-                    else:
-                        seg_r, seg_g, seg_b = 0, 0, 0
-                    
-                    anim_parts.append(f"{seg_panel_id} 1 {seg_r} {seg_g} {seg_b} 0 {transition_time}")
-            
-            num_panels = len(all_segments)
-            anim_data = f"{num_panels} " + " ".join(anim_parts)
-            
-            # Send the complete effect
-            url = f"{self.coordinator.api.base_url}/effects"
-            effect_data = {
-                "write": {
-                    "command": "display",
-                    "animType": "custom",
-                    "animData": anim_data,
-                    "loop": False,
-                    "palette": []
-                }
-            }
-            
-            def _send_effect():
-                return requests.put(url, json=effect_data, timeout=5)
-            
-            await self.hass.async_add_executor_job(_send_effect)
-            
+                seg_state = self.coordinator.get_or_init_entity_state(
+                    self.coordinator.segment_states, seg_panel_id
+                )
+                panel_colors[seg_panel_id] = scale_state_rgb(seg_state)
+
+            await self.hass.async_add_executor_job(
+                self.coordinator.api.set_multiple_panels,
+                panel_colors,
+                transition_time,
+                5.0,
+                True,
+            )
+
+            r, g, b = panel_colors.get(self._panel_id, (0, 0, 0))
             _LOGGER.debug(
                 "Set panel %s to RGB(%d, %d, %d) with transition %d",
                 self._panel_id, r, g, b, transition_time
             )
-            
+
         except Exception as err:
             _LOGGER.error("Failed to set panel %s color: %s", self._panel_id, err)
 
