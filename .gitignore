@@ -4,3 +4,7 @@ nanoleaf_layout.json
 __pycache__/
 .DS_Store
 .venv/
+
+# local Claude settings, never commit
+.claude/
+.mcp.json
