@@ -1,52 +1,39 @@
-# Nanoleaf Segments
+<div align="center">
+	<img height="100" src=".github/docs/logo.png" alt="Nanoleaf Segments logo" />
+	<h1>Nanoleaf Segments</h1>
+	<img src=".github/docs/divider.png" alt="" />
+</div>
 
-A mainly vibe-coded custom integration for [Home Assistant](https://www.home-assistant.io/) to control individual Segments of Nanoleaf lights.  
-I use this in combination with a Philips TV and [diyHue](https://diyhue.org/) to create a custom ambient lighting setup.
+A mainly vibe-coded integration for [Home Assistant](https://www.home-assistant.io) that controls the individual segments of Nanoleaf lights. I use it with a Philips TV and [diyHue](https://diyhue.org) for ambient lighting.
 
-## Installation
+## 🚀 Getting Started
 
-### HACS Installation
+1. Install the integration with [HACS](https://hacs.xyz): add `https://github.com/EinsEli/nanoleaf-segments` as a custom repository, then search for "Nanoleaf Segments".
 
-1. **Add Repository:**
-   - Add this repository as a custom repository in HACS:
-     ```
-     https://github.com/EinsEli/nanoleaf-segments
-     ```
-2. **Install Integration:**
-   - Search for "Nanoleaf Segments" in HACS and install it.
+   Without HACS, copy the folder `custom_components/nanoleaf_segments` into the `custom_components` folder of Home Assistant.
 
-### Manual Installation
+2. Restart Home Assistant.
+3. Go to **Settings** > **Devices & services** > **Add integration** and choose "Nanoleaf (Segments)".
+4. Enter the IP address and pair the device. Hold the power button of the controller for 5 to 7 seconds until the lights flash, or enter an existing token.
 
-1. **Download or Clone:**
-   - Download or clone this repository into your Home Assistant `custom_components` directory:
-     ```
-     custom_components/nanoleaf_segments/
-     ```
+## 💡 Groups
 
-2. **Restart Home Assistant:**
-   - Restart Home Assistant to load the new integration.
+Groups control several segments at once, which is faster than changing each one. They are created automatically if you choose so during the setup.
 
+Open the options of the integration to create and edit groups. You can light up single segments there to find out which one is which.
 
-## Configuration
+## 🔌 Action
 
-   - Go to **Settings** > **Devices & Services** > **Add Integration**.
-   - Search for "Nanoleaf (Segments)" and follow the prompts.
-   - To pair a Nanoleaf device you can...
-     - ...enter an existing authentication token.
-     - ...press and hold the power button on the Nanoleaf controller for 5-7 seconds until the lights start flashing. This will automatically obtain a new authentication token.
+`nanoleaf_segments.set_multiple_segments` sets the colors of many segments in one request, for example for ambient lighting:
 
-## Grouping Segments
+```yaml
+action: nanoleaf_segments.set_multiple_segments
+data:
+  entity_id: light.<your-nanoleaf>
+  segment_colors: { 0: [255, 0, 0], 1: [0, 255, 0], 2: [0, 0, 255] }
+  transition: 0
+```
 
-This integration supports grouping segments into light groups. This allows you to efficiently control a group of segments at once.
-- You can enable or disable automatic group creation during setup.
-- You can also manually define groups of segments at a later time in the integration options.
+## 📖 Disclaimer
 
-> [!NOTE]
-> **Manually defining Groups**  
-> If the automatically generated groups are not suitable for your needs, you can manually define groups of segments.  
-> The format for the manual group definition is a list of group indices separated by semicolons.  
-> 
-> For example: `0,1,2; 3,4,5; 6,7` will create 3 groups:
-> - Group `1`: Segments `0`, `1`, `2`	
-> - Group `2`: Segments `3`, `4`, `5`
-> - Group `3`: Segments `6`, `7`
+This project is not affiliated with Nanoleaf or Home Assistant.
