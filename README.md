@@ -1,5 +1,5 @@
 <div align="center">
-	<img height="100" src=".github/docs/logo.png" alt="Nanoleaf Segments logo" />
+	<img height="100" src=".github/docs/logo.svg" alt="Nanoleaf Segments logo" />
 	<h1>Nanoleaf Segments</h1>
 	<img src=".github/docs/divider.png" alt="" />
 </div>
